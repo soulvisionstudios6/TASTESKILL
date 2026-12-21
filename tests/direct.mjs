@@ -10,9 +10,20 @@ import { direct, directions, prepare, printDirection } from '../skills/taste-ski
 const script = fileURLToPath(new URL('../skills/taste-skill/scripts/direct.mjs', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
 const briefs = [
+  ['portfolio', 'Independent studio designs packaging. Two editions and case studies', 'commission'],
+  ['portfolio', 'Studio für Verpackungsdesign und Etiketten', 'commission'],
+  ['product', 'Mikrofone und Audiointerface. Hörprobe abspielen und Anschlüsse erklären', 'output'],
+  ['place', 'Fahrradreparatur. Termin auswählen', 'repair'],
+  ['place', 'Touring bicycle workshop, 30 minute safety check or 90 minute service, choose a time', 'repair'],
+  ['site', 'Bike workshop, service and maintenance, choose a time', 'process-led'],
+  ['site', 'DIY bicycle workshop, learn to service a bike. Book a place', 'learning'],
+  ['place', 'Fahrradwerkstatt mit Reparaturkursen. Reparaturkurse für Kinder. Plätze buchen', 'membership'],
   ['place', 'Bicycle workshop for walk-in puncture repairs', 'repair'],
   ['place', 'Fahrradwerkstatt für Reparaturen', 'repair'],
   ['site', 'Clock repairs at a local workshop', 'process-led'],
+  ['site', 'Framing workshop with a showroom and selected work', 'process-led'],
+  ['site', 'Restoration workshop for commissioned work', 'process-led'],
+  ['site', 'Framing workshop for students learning to frame prints', 'learning'],
   ['site', 'Two translators writing museum wall texts and audio guides', 'service'],
   ['software', 'Find the slowest span of a trace in queues and databases', 'time-cost'],
   ['software', 'Fast keyboard launcher with a single command for every action', 'command'],
@@ -951,6 +962,8 @@ for (const [kind, job] of [
     assert.deepEqual(rest, facts);
     assert.equal(printDirection(d).split('\n')[0], study);
     assert.match(d.material, /once.*phone.*credit.*previews.*srcset/);
+    assert.match(d.material, /look\.mjs --assets.*--cover/);
+    assert.doesNotMatch(study, /two shots|align shots/i, 'the study should work with one photo');
     counts.set(study, (counts.get(study) || 0) + 1);
     photos.add(study);
   }

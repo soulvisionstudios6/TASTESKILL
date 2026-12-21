@@ -2,7 +2,7 @@
 // Maintainer build. No install or network. Write two standalone skill ZIPs in the current folder's
 // ignored .taste-skill directory. An allowlist keeps private studies and optional kits out.
 import { readFileSync } from 'node:fs';
-import { crc32, deflateRawSync } from 'node:zlib';
+import { constants, crc32, createDeflateRaw, deflateRawSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeFile } from '../skills/taste-skill/scripts/lib/files.mjs';
@@ -42,11 +42,14 @@ const copy = read('skills/taste-copywriting/SKILL.md');
 const entries = new Map([
   ['SKILL.md', skill('SKILL.md')
     .replace(/^hooks:\n[\s\S]*?(?=^---$)/m, '')
+    .replace(/ In this kit, try `photos\.mjs search .*?\(references\/photos\.md\)\./, '')
+    .replace(/ In this kit, see .*?\(assets\/strip\/README\.md\) for a burst or contact sheet\./, '')
+    .replace(' For print sizes use a [fixed wall](assets/mat/README.md).', '')
     .replace(/ For an existing 2\.5 kit build .*?\(references\/kit\.md\) instead\./, '')],
   ['references/writing.md', skill('references/writing.md')],
   ['LICENSE', read('LICENSE')]
 ]);
-if (/^hooks:|references\/kit\.md/m.test(entries.get('SKILL.md'))) throw Error('Check the portable instructions.');
+if (/^hooks:|photos\.mjs|assets\/(?:mat|strip)\/|references\/(?:kit|photos|type-elements)\.md/m.test(entries.get('SKILL.md'))) throw Error('Check the portable instructions.');
 // Install the chosen directions offline. Leave the older kit and the field
 // studies in the repository. New families need a deliberate addition here.
 for (const family of [
@@ -57,6 +60,7 @@ for (const family of [
 }
 for (const file of [
   'library/directions.json', 'library/styles.json',
+  'scripts/glyph.mjs', 'assets/glyphs/heroicons.json', 'assets/glyphs/LICENSE.txt', 'scripts/mount.mjs', 'scripts/skyline.mjs',
   'scripts/direct.mjs', 'scripts/look.mjs', 'scripts/style.mjs',
   'subskills/character/drawing.md', 'scripts/mascot.mjs',
   ...['source', 'rig', 'svg', 'player', 'stage', 'studio', 'rive', 'routes',
@@ -66,29 +70,56 @@ for (const file of [
   'scripts/paint.mjs', 'scripts/lib/paint-engine.mjs', 'scripts/lib/paint-roles.mjs',
   'scripts/lib/paint-contrast.mjs', 'scripts/lib/paint-css.mjs', 'scripts/lib/paint-source.mjs', 'scripts/lib/paint-board.mjs',
   'scripts/ink.mjs', ...['screen','source','board'].map(s => 'scripts/lib/ink-' + s + '.mjs'),
-  'scripts/aperture.mjs', 'scripts/lib/aperture-mask.mjs', 'scripts/lib/aperture-plate.mjs', 'scripts/lib/aperture-studio.mjs',
+  'scripts/lib/page-finish.mjs', 'scripts/lib/page-draw.mjs', 'scripts/lib/end-layout.mjs', 'scripts/lib/mapfold.mjs',
+  'scripts/lib/halftone.mjs',
+  'scripts/lib/planes.mjs',
+  'scripts/lib/ridge.mjs', 'scripts/lib/crossing.mjs', 'scripts/lib/art-brief.mjs', 'scripts/lib/set-print.mjs',
+  'scripts/lib/grounds.mjs', 'scripts/lib/contexts.mjs', 'scripts/lib/look-crop.mjs', 'scripts/lib/look-divisions.mjs',
+  'scripts/lib/look-dock.mjs', 'scripts/lib/look-clipboard.mjs',
+  'scripts/lib/timed-work.mjs',
+  'scripts/lib/passage.mjs',
+  'scripts/lib/lathe.mjs',
+  'scripts/lib/field.mjs',
+  'scripts/lib/arc.mjs',
+  'scripts/lib/drawer.mjs',
+  'scripts/lib/album.mjs', 'scripts/lib/assembly.mjs', 'scripts/lib/transfer.mjs', 'scripts/lib/style-offer.mjs',
+  'scripts/relief.mjs', 'scripts/lib/relief-view.mjs',
+  'scripts/score.mjs', 'scripts/lib/score-read.mjs', 'scripts/lib/score-player.mjs',
+  'scripts/aperture.mjs', 'scripts/lib/aperture-command.mjs', 'scripts/lib/aperture-mask.mjs', 'scripts/lib/aperture-plate.mjs', 'scripts/lib/aperture-studio.mjs',
   ...['source', 'optics', 'motion', 'css', 'layout', 'arrival'].map(s => 'scripts/lib/light-' + s + '.mjs'),
   'scripts/gradient.mjs', 'scripts/lib/gradient-engine.mjs', 'scripts/lib/gradient-board.mjs',
   'scripts/layout.mjs', 'scripts/lib/layout-engine.mjs', 'scripts/lib/layout-board.mjs',
   'scripts/cast.mjs', ...['shape','light','motion','source','board'].map(s => 'scripts/lib/cast-' + s + '.mjs'),
   'scripts/sign.mjs', ...['glyphs','draw','source','motion','board','profile','ruler','stamp'].map(s => 'scripts/lib/sign-' + s + '.mjs'),
   'scripts/rates.mjs', 'scripts/lib/rates-model.mjs', 'scripts/lib/rates-view.mjs', 'scripts/lib/rates-css.mjs',
+  'scripts/intervals.mjs', 'assets/intervals/plot.css', 'assets/intervals/play.js', 'assets/intervals/case.css',
   'scripts/button.mjs', 'scripts/lib/button-source.mjs', 'scripts/lib/button-board.mjs',
   'scripts/lib/button-actions.mjs', 'scripts/lib/button-layout.mjs', 'scripts/lib/button-shapes.mjs', 'scripts/lib/button-fit.mjs', 'scripts/lib/button-ink.mjs',
   'scripts/lib/lettering.mjs','scripts/lib/lettering-files.mjs', 'scripts/lib/lettering-ink.mjs', 'scripts/lib/lettering-stack.mjs',
   'scripts/lib/lettering-lines.mjs',
   'scripts/lib/sheet-source.mjs', 'scripts/lib/sheet-board.mjs',
   'scripts/lib/words-fit.mjs', 'scripts/lib/words-board.mjs', 'scripts/lib/words-source.mjs',
-  'assets/paper/paper.css', 'assets/paper/paper.js', 'assets/fan/fan.js',
+  'assets/paper/paper.css', 'assets/paper/paper.js', 'assets/fan/fan.js', 'assets/flap/flap.js',
+  'assets/spread/open.js', 'assets/spread/book.css', 'assets/spread/README.md',
   'scripts/lib/navigation.mjs',
   'scripts/lib/frame-engine.mjs', 'scripts/lib/frame-sites.mjs', 'scripts/lib/frame-desk.mjs',
   'scripts/lib/style-random.mjs', 'scripts/lib/style-type.mjs', 'scripts/lib/style-picture.mjs',
   'scripts/lib/style-catalogue.mjs', 'scripts/lib/style-history.mjs',
   'scripts/lib/style-folders.mjs', 'scripts/lib/style-export.mjs',
+  'scripts/lib/editor-head.mjs',
   'scripts/lib/carry.mjs', 'scripts/lib/carry-route.mjs', 'scripts/lib/carry-sample.mjs',
+  'scripts/wrap.mjs', 'scripts/lib/cylinder.mjs', 'scripts/lib/shelf.mjs',
+  'scripts/lib/kinetic.mjs', 'scripts/lib/screen.mjs', 'scripts/gallery.mjs', 'scripts/lib/gallery-page.mjs', 'scripts/lib/gallery-play.mjs', 'scripts/lib/gallery-through.mjs',
   'scripts/story.mjs', 'scripts/lib/story-sequence.mjs', 'scripts/lib/story-shift.mjs',
-  'scripts/lib/story-routes.mjs', 'scripts/lib/story-board.mjs', 'scripts/lib/story-art.mjs',
-  ...['browser', 'deadline', 'files', 'help', 'look-assets', 'look-motion', 'look-page', 'look-report', 'look-reflow', 'look-task', 'proc', 'serve'].map(s => 'scripts/lib/' + s + '.mjs')
+  'scripts/lib/story-routes.mjs', 'scripts/lib/story-board.mjs', 'scripts/lib/story-art.mjs', 'scripts/lib/scene.mjs',
+  'scripts/lib/pairing.mjs', 'scripts/lib/pairing-art.mjs', 'scripts/lib/pairing-style.mjs',
+  'scripts/lib/closing.mjs', 'scripts/lib/closing-art.mjs', 'scripts/lib/closing-style.mjs',
+  'scripts/lib/theatre.mjs', 'scripts/lib/trail.mjs',
+  'scripts/lib/look-pages.mjs',
+  'scripts/lib/journey.mjs', 'scripts/lib/evidence.mjs', 'scripts/lib/continuation.mjs', 'scripts/lib/subjects.mjs', 'scripts/lib/approach.mjs', 'scripts/lib/surface.mjs', 'scripts/lib/surface-water.mjs',
+  'scripts/lib/chapter.mjs', 'scripts/lib/illustrated.mjs', 'scripts/lib/photo-link.mjs', 'scripts/lib/chapter-art.mjs', 'scripts/lib/chapter-stage.mjs',
+  'scripts/lib/scene-plan.mjs', 'scripts/lib/picture-motion.mjs', 'scripts/lib/refraction.mjs',
+  ...['browser', 'deadline', 'files', 'help', 'look-assets', 'look-balance', 'look-finish', 'look-prose', 'look-flow', 'look-motion', 'look-page', 'look-report', 'look-reflow', 'look-task', 'proc', 'serve'].map(s => 'scripts/lib/' + s + '.mjs')
 ]) {
   let source = skill(file);
   if (file.endsWith('.mjs')) source = portableSource(source);
@@ -115,11 +146,24 @@ for (const slug of ['anton', 'bricolage-grotesque', 'newsreader', 'tenor-sans', 
 const displayFace = 'assets/poster/anybody/latin.woff2';
 entries.set(displayFace, readFileSync(path.join(root, 'skills/taste-skill', displayFace)));
 
+// Templates, data and executable code often want different code tables.
+// End one DEFLATE block early without dropping the preceding dictionary.
+// Each candidate is still a standard ZIP method 8 stream.
+async function twoBlocks(raw, at) {
+  const stream = createDeflateRaw({ level: 9 });
+  stream.write(raw.subarray(0, at));
+  stream.flush(constants.Z_BLOCK);
+  stream.end(raw.subarray(at));
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
 // ZIP32, one top-level folder, LF text, no platform-specific timestamps or external attributes.
 // Fixed 1980-01-01. Small inputs permit a single write through the skill's checked file API.
 const u16 = n => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
 const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
-function pack(entries, name = entries.get('SKILL.md')?.match(/^name: ([a-z0-9-]+)$/m)?.[1]) {
+async function pack(entries, name = entries.get('SKILL.md')?.match(/^name: ([a-z0-9-]+)$/m)?.[1]) {
   if (!name || !/^[a-z0-9-]+$/.test(name) || !/^\d+\.\d+\.\d+$/.test(version)) throw Error('Check the skill name and package version.');
   const local = [], central = [];
   let offset = 0, bytes = 0;
@@ -131,6 +175,10 @@ function pack(entries, name = entries.get('SKILL.md')?.match(/^name: ([a-z0-9-]+
     if (typeof value === 'string' && raw.length >= 7168) {
       for (const memLevel of raw.length < 16384 ? [4, 5, 6] : [5, 6]) {
         const trial = deflateRawSync(raw, { level: 9, memLevel });
+        if (trial.length < zipped.length) zipped = trial;
+      }
+      for (const part of [1, 2, 3, 4, 5]) {
+        const trial = await twoBlocks(raw, Math.floor(raw.length * part / 10));
         if (trial.length < zipped.length) zipped = trial;
       }
     }
@@ -156,8 +204,8 @@ function pack(entries, name = entries.get('SKILL.md')?.match(/^name: ([a-z0-9-]+
   console.log(file + ' (' + entries.size + ' files, ' + bytes + ' bytes, ' + archive.length + ' compressed)');
 }
 
-pack(entries);
-pack(new Map([['SKILL.md', copy], ['LICENSE', entries.get('LICENSE')]]));
+await pack(entries);
+await pack(new Map([['SKILL.md', copy], ['LICENSE', entries.get('LICENSE')]]));
 
 // Attach two self-contained pages to a release without shipping the repository.
 // Only the two checked-in examples use this path. Preserve literal JS and CSS bytes.
@@ -186,5 +234,5 @@ if (args[0] === '--demos') {
     }
     pages.set(slug + '.html', page);
   }
-  pack(pages, 'taste-demos');
+  await pack(pages, 'taste-demos');
 }

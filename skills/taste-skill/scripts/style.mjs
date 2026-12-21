@@ -1,37 +1,37 @@
 #!/usr/bin/env node
 /*
-  Offline, Node 22+. Public English or German facts. No shell syntax.
-  node "<skill>/scripts/style.mjs" portfolio "Alpine essays" --media photo
-  Repeat with --from salon,horizon,portrait --start --type
-
-  site | product | portfolio | place | software (marketing) | dashboard (tool)
+  Offline. Node 22+. Public English or German facts. No shell syntax.
+    node "<skill>/scripts/style.mjs" portfolio "Alpine essays" --media photo
+    Add --from auto --start --type.
+  product | site | portfolio | place | software (marketing) | dashboard (tool)
   --media photo|work|film|ui|model|data|type    --single one subject
-  --pool 2–100 choices outside dashboards    --all lists styles
-  --invent only for an open product, neutral software demo or requested graphic study
-  --count 1–8    --at low-left pins a full scene    --json
+  --pool 2–100 except dashboards   --all   --json   --count 1–8   --at low-left
+  --invent only for open products, neutral software demos or requested studies
 
-  With --from id,id,...
-  --start writes opening.html and opening.css in .taste-skill/start/<id>/
-  --story adds .taste-skill/story/<id>/    --gsap uses existing globals
-  --type Latin fonts unless --media type
-    --display same|wide|condensed|stacked|poster|rounded|contrast|geometric|serif
-    Public pages. Request serif explicitly. Stack two words or short lines.
+  With --from auto or --from id,id,...
+  --start HTML + CSS under .taste-skill/start
+  --story under .taste-skill/story   --views N pictures including lead
+  --chapter reel|prints|drift|track|transfer|album|drawer|arc|field|passage|planes|register|frieze|cutaway|off
+  --surface canopy|window|beam|pool|ridge|crossing|shore|off   --gsap uses existing globals
+  --scene auto|pairing|arch|mapfold|curtain|expand|panes|loupe|halftone|fold|cut|wall|ripple|off with --story.
+  --type Latin fonts unless --media type (supplied)
+  --display same|wide|condensed|stacked|poster|rounded|contrast|geometric|serif
+    Public pages. Request serif explicitly. Stack two short lines.
 
-  With --start and Chrome or Edge
-  --title "Heading" with --type fits 15 widths. Edit in proof.html.
-  --words labels.json replaces --title. One title break allowed.
+  With --start --type and Chrome or Edge
+  --title "Heading" or --words labels.json. Edit proof.html. Compare with --sheet.
     {"title":"Drei Zimmer","brand":"Haus August","lang":"de",
      "context":"In Bad Aussee.","menu":["Anreise"],"action":"Anfragen"}
-  --image hill.jpg for photo or work outside dashboards. Repeat for 1–24
-    local stills. With text, check 20 crops on full photos.
-  --sheet compares fitted openings. With photos, add --embed to save
-    up to four images per proof. Keep private.
-  --light RRGGBB,RRGGBB with fitted text without media. 2–6 colors,
-    paper first. Use instrument,track,window,viewport,showcase,afterimage,spectrum.
+  --image hill.jpg 1–24 photos or works. Keep --embed previews private (up to four).
+  software --media ui --image screen.webp --embed [--image phone.webp]
+    window,showcase,instrument,viewport,measure
+  --kinetic RRGGBB,RRGGBB,RRGGBB paper, text, accent. No image.
+    Optional --from playbill,broadside,register,specimen,manifest
+  --light RRGGBB,RRGGBB 2–6 colors, paper first. Alone or with UI.
+    Alone use instrument,track,window,viewport,showcase,afterimage,spectrum.
 
-  --seed 0–4294967295 skips history. Replay the same brief, flags, ID and position.
-  --fresh or TASTE_SKILL_RECENT=off skips the last ten choices per list
-    (layout, type, color, button and lead IDs, size bucket in temp or TASTE_SKILL_TMP).
+  --seed 0–4294967295 skips history. Replay inputs, flags, ID and position.
+  --fresh or TASTE_SKILL_RECENT=off skips history in temp or TASTE_SKILL_TMP.
 */
 import './lib/help.mjs';
 import { randomInt } from 'node:crypto';
@@ -39,12 +39,15 @@ import { existsSync, realpathSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { intent, prepare } from './direct.mjs';
+import { timeHints } from './lib/timed-work.mjs';
 import { hash } from './lib/style-random.mjs';
 import { weightBand, font as bundled } from './lib/style-type.mjs';
 import { buttonFit, buttonNames } from './lib/button-fit.mjs';
 import { lettering, displays, withDisplay } from './lib/lettering.mjs';
 import { styles, index, menus, positions, canPlace, guide, lane } from './lib/style-catalogue.mjs';
 import { colorChoices, roles } from './lib/paint-roles.mjs';
+import { relevance } from './lib/style-offer.mjs';
+import { shots } from './lib/art-brief.mjs';
 import { withHistory } from './lib/style-history.mjs';
 import { siteFrames, scene } from './lib/frame-sites.mjs';
 import { deskFrames } from './lib/frame-desk.mjs';
@@ -103,64 +106,36 @@ export function compatible(task, { media, single = false } = {}) {
     (!row.tasks || (task.cues.length && row.tasks.includes(task.id))));
 }
 
-// Boost clear requests only within compatible tasks and media.
-const names={
-  foldout:/\b(fold ?outs?|concertina|accordion (?:book|print)|facing pages|leporellos?|faltbuch|faltblatt|faltbogen)\b/,
-  proofs:/\b(contact sheet|kontaktbogen)\b/,diptych:/\b(diptych|diptychon)\b/,
-  panorama:/\b(panorama|panoramic|panoramabild)\b/,
-  exploded:/\b(exploded view|explosionszeichnung)\b/,
-  sampler:/\b(swatch(?:es)?|farbfächer|stoffmuster)\b/,
-  section:/\b(cutaway|cross section|querschnitt)\b/,
-  register:/ (overprint(ing)?|überdruck|riso(graph(y|ie)?|grafie)?|siebdruck) /,
-  track:/\b(playhead|waveform|wellenform)\b/,
-  handover:/\bkanban\b/
-};
-function requested(facts) {
-  const wants=facts.normalize('NFKC').toLowerCase().split(/[.!?;,\n]/)
-    .map(x=>' '+x.replace(/[^\p{L}\d]+/gu,' ').trim()+' ').join('|');
-  return r=>names[r.id]?.test(wants)||wants.includes(' layout '+r.id.replaceAll('-',' ')+' ');
-}
-
 // Mix matches with alternatives. Draw independently of list order.
 function propose(pool, task, options, history, seed, facts) {
   if (options.all) return { shown: pool };
-  const named = new Set(pool.filter(requested(facts)));
+  const {named,score:scores,matches,desk}=relevance(pool,facts,task,options.media);
   const seen = recent(history, 10, byId);
   const old = recent(history, 4, shape);
   const selected = [], families = new Set(), shapes = new Set();
   const phones = new Set(), menus = new Set(), moves = new Set();
-  const matches = r => r.tasks || (task.cues.length && r.when?.includes(task.id));
-  // Once a good match has been used, keep its peers ahead of unrelated
-  // openings. Otherwise the fifth site may be fresh but miss the task.
-  const match = pool.some(r => matches(r) && seen.has(r.id)) ? 30 : 12;
-  function fit(r) {
-    const job = matches(r);
-    const related = task.link && r.when?.includes(task.link.id);
-    // A dedicated picture layout can make more of a supplied image.
-    const material = r.media && options.media ? (r.media.includes('none') ? 1 : 3) : 0;
-    return (job ? match : related ? 4 : 0) + material;
-  }
-  const scores = new Map(pool.map(r => [r, fit(r)]));
   const size = Math.min(12, pool.length);
   for (let i = 0; i < size; i++) {
     // Favor different grids, reading orders, menus and motion first.
     // Shuffle the whole menu, including the editable starting set.
-    const mix = i < 5, range = 5;
+    const mix = i < 5, range = mix && !desk ? 11 : 5;
     const ranks = new Map();
     let best = -Infinity;
     for (const r of pool) {
       if (selected.includes(r)) continue;
       const score = (named.has(r) && i < 3 ? 128 : 0)
-        + (mix ? scores.get(r) : i < 7 && scores.get(r) >= match ? 4 : 0)
+        + (mix ? scores.get(r) : i < 7 && matches(r) ? 4 : 0)
         - (seen.has(r.id) ? 32 : 0) - (old.has(r.shape) ? 2 : 0)
-        - (shapes.has(r.shape) ? (mix ? 22 : 8) : 0) - (families.has(r.family) ? 2 : 0)
-        - (phones.has(phone(r)) ? (mix ? 14 : 2) : 0)
+        - (shapes.has(r.shape) ? (mix ? 28 : 8) : 0) - (families.has(r.family) ? 2 : 0)
+        - (phones.has(phone(r)) ? (mix ? 18 : 2) : 0)
         - (mix && menus.has(r.nav) ? 4 : 0) - (mix && moves.has(r.motion) ? 5 : 0);
       best = Math.max(best, score);
       if (score > best - range) ranks.set(r, score);
     }
     const choices = [...ranks.keys()].filter(r => ranks.get(r) > best - range);
-    const [item] = ordered(choices, seed + '/offer/' + i, r => ranks.get(r) / range, shape);
+    // Once a public layout clears the bar, let close alternatives win too.
+    const scale = mix && !desk ? 33 : range;
+    const [item] = ordered(choices, seed + '/offer/' + i, r => ranks.get(r) / scale, shape);
     selected.push(item);
     families.add(item.family);
     shapes.add(item.shape);
@@ -170,7 +145,7 @@ function propose(pool, task, options, history, seed, facts) {
   }
   const shown = ordered(selected, seed + '/show', () => 0);
   const five = selected.slice(0, 5);
-  return { shown, mix: shown.filter(r => five.includes(r)).map(byId) };
+  return { shown, mix: shown.filter(r => five.includes(r)).map(byId), selected };
 }
 
 // Choose an unused ID first. On a short list prefer the least recent of the last four.
@@ -260,20 +235,10 @@ const namesForPrint = [
   'draw the initial from the main silhouette',
   ...['arch','loop','block --upright','stamp'].map(c=>'try sign.mjs --cut '+c)
 ];
-const shots = [
-  'Look straight down. Let one shadow show depth.',
-  'Catch it doing its job. Frame the point of contact.',
-  'Show the last step of making it. Keep the result clear.',
-  'Set it against one wall. Let side light catch the texture.',
-  'Get close to the part people touch. Show the whole next.',
-  'Give scale with one familiar object in the same light.',
-  'Cut the silhouette from two flat inks. Keep one telling detail.',
-  'Look along its longest edge. Let the near end fill a corner.'
-];
 const drawing = seed => key(seed,'art') % 64;
 
 // Replay the effective seed without history to keep artwork and type in sync.
-function subject(kind, plan, options, history, seed, initial, row, batch) {
+function subject(kind, plan, options, history, seed, initial, row, batch, choose) {
   const dense = kind === 'dashboard' || ['data','ui'].includes(options.media);
   const fonts = recent(history, dense ? 2 : 3, x => x.font);
   const weights = recent(history, 2, x => x.weight);
@@ -290,7 +255,7 @@ function subject(kind, plan, options, history, seed, initial, row, batch) {
   const ranks = bins?.map(bin=>last.lastIndexOf(bin));
   const first = ranks ? Math.min(...ranks) : -1;
   const ordinal = !bins || new Set(bins).size < bins.length;
-  const colors = colorChoices(row,options.media);
+  const colors = colorChoices(row,options.tonal?'work':options.media);
   const recentPaint = recent(history, Math.min(4, Math.max(0,colors.length-1)), x => x.paint);
   // Some photo pools cannot avoid both an ordinal and a size repeat.
   // Stop as soon as the best possible cost for this pool is reached.
@@ -307,10 +272,10 @@ function subject(kind, plan, options, history, seed, initial, row, batch) {
       (ranks && ranks[lead-1]>first ? 16 : 0) +
       (ordinal && leads.has(lead) ? 8 : 0));
   const minimum = options.pool ? Math.min(...costs.slice(1)) : 0;
+  const ties = choose && [], cap = 14;
   let best, paint, display, button, penalty = Infinity;
-  // By the fourth site, the last free lead, menu, face, weight and action
-  // may only coincide in a small fraction of trials. Stop at the first clean draw.
-  const limit = (identity || shot) && old.length >= 2 ? 3072 : colors.length > 1 ? 1024 : 256;
+  // Compare tied openings. After a clean one, try at most 512 more seeds.
+  let limit = (identity || shot) && old.length >= 2 ? 3072 : colors.length > 1 ? 1024 : 256;
   for (let i = 0; i < limit; i++) {
     const trySeed = i ? key(seed, 'font/' + i) : seed;
     const role = colors.length ? colors[key(trySeed,'paint') % colors.length] : undefined;
@@ -324,15 +289,24 @@ function subject(kind, plan, options, history, seed, initial, row, batch) {
       (colors.length > 1 && recentPaint.has(role) ? 3 : 0) +
       (headlines?.length > 1 && candidate && lastFaces.has(candidate) ? .75 : 0) +
       (control && lastControls.has(control) ? 1 : 0);
-    if (cost + minimum >= penalty) continue;
+    const full = !ties || ties.length === cap;
+    if (cost + minimum > penalty || (full && cost + minimum === penalty)) continue;
     const task = !i && initial ? initial : plan.trial(trySeed);
     const band = weightBand(task.type);
     const repeated = costs[task.lead || 0] +
       (task.type && fonts.has(fontId(task)) ? 4 : 0) +
       (band && weights.has(band) ? 2 : 0) + cost;
-    if (repeated < penalty) { best = trySeed; paint = role; display = candidate; button = control; penalty = repeated; }
-    if (penalty === minimum) break;
+    if (repeated < penalty) {
+      if (ties) ties.length = 0;
+      best = trySeed; paint = role; display = candidate; button = control; penalty = repeated;
+    }
+    if (ties && repeated === penalty && ties.length < cap) ties.push([trySeed,role,candidate,control]);
+    if (penalty === minimum) {
+      if (!ties || ties.length === cap) break;
+      limit = Math.min(limit, i + 513);
+    }
   }
+  if (ties?.length > 1) [best,paint,display,button] = choose(ties);
   const chosen = best === seed && initial ? initial : plan.draw(best);
   const art = identity || shot ? drawing(best) : undefined;
   return { ...chosen, art, identity:identity && namesForPrint[art % 8], shot:shot && shots[art >> 3],
@@ -368,7 +342,8 @@ export function style(kind, facts, options = {}) {
   if (bins !== undefined && (!Array.isArray(bins) || bins.length!==pool || pool>24 ||
       !['work','photo'].includes(media) || Array.from(bins).some(n=>!Number.isInteger(n)||n<1||n>251)))
     throw Error('Check the local picture choices.');
-  const input = { media, invent, type, pool, bins, lightForm:options.lightForm };
+  const input = { media, invent, type, pool, bins, lightForm:options.lightForm,
+    tonal:options.story&&kind!=='dashboard'&&!options.lightForm&&!options.image&&!options.kinetic&&!invent&&options.scene!=='off' };
   const plan = prepare(kind, facts, { ...input, seed });
   const brief = plan.draw();
   facts = intent(facts);
@@ -377,17 +352,18 @@ export function style(kind, facts, options = {}) {
   if (![single, all, fresh].every(x => typeof x === 'boolean')) throw Error('Use --single, --all and --fresh as flags.');
   if (single && (!media || pool || invent)) throw Error('Use --single for one subject.');
   if (!Number.isInteger(count) || count < 1 || count > 8) throw Error('Use a count from 1 to 8.');
-  const list = compatible(brief, { media, single });
+  const list = compatible(brief, { media, single:single||from==='auto'&&options.views===1 });
   if (!list.length) throw Error('Check kind and media.');
   const pick = from !== undefined;
   if (!pick && (options.count !== undefined || at !== undefined)) throw Error('Give the vetted set with --from first.');
   if (pick && all) throw Error('Use --all to browse or --from to draw.');
-  const ids = typeof from === 'string' ? from.split(',').map(s => s.trim()) : [];
-  const rows = ids.map(id => index.get(id));
-  if (pick && (!ids.length || new Set(ids).size < ids.length || rows.some(row => !list.includes(row))))
-    throw Error('Choose different IDs from --all.');
-  const fixed = rows.length === 1 && canPlace(rows[0]);
-  if (pick && count > rows.length && !fixed) throw Error('Use one ID per draw or one full scene.');
+  const auto = from === 'auto';
+  const ids = typeof from === 'string' && !auto ? from.split(',').map(s => s.trim()) : [];
+  const explicit = ids.map(id => index.get(id));
+  if (pick && !auto && (!ids.length || new Set(ids).size < ids.length || explicit.some(row => !list.includes(row))))
+    throw Error('Choose distinct IDs from --all.');
+  const fixed = explicit.length === 1 && canPlace(explicit[0]);
+  if (pick && count > (auto ? list : explicit).length && !fixed) throw Error('Use one ID per draw or one scene.');
   if (at !== undefined && (!fixed || count !== 1 || typeof at !== 'string' || !Object.hasOwn(positions, at)))
     throw Error('Use --at with one full scene and a position from ' + Object.keys(positions).join(', ') + '.');
 
@@ -398,10 +374,10 @@ export function style(kind, facts, options = {}) {
       // Label drafts are often written before the second command. Give one angle
       // now. Never rewrite a supplied line or turn the angle into a claim.
       const copy=mix && kind==='product' && [
-        'what the maker does to one part',
+        'a choice the maker makes',
         'one choice and where it appears',
         'what visitors can try and keep',
-        'how two parts fit together',
+        'what changes with the size',
         'who uses it and where it comes from'
       ][key(seed,'copy')%5];
       return {
@@ -409,10 +385,12 @@ export function style(kind, facts, options = {}) {
         options: shown.map(({ id, family, hint, multiple }) => ({ id, family, hint, ...(multiple && { multiple }) }))
       };
     }
+    const rows = auto ? propose(list, brief, options, history, seed, facts).selected.slice(0, Math.max(5,count)) : explicit;
     const picks = [];
     for (let i = 0; i < count; i++) {
       const nonce = i ? key(seed, 'draw/' + i) : seed;
-      const available = rows.filter(r => !picks.some(p => r.id === p.id));
+      const choices = auto && !i ? rows.slice(0,5) : rows;
+      const available = choices.filter(r => !picks.some(p => r.id === p.id));
       const other = available.filter(r => !picks.some(p => r.shape === p.shape));
       const ranked = fixed ? rows : priority(other.length ? other : available, history, nonce);
       // Keep the first draw identical to a single draw with the same seed.
@@ -421,8 +399,10 @@ export function style(kind, facts, options = {}) {
         .flatMap(row => placements(row, at, history, picks, nonce, required));
       const row = !i || fixed ? order[0] : pair(order, history, picks, count - i);
       const { position } = row;
-      const task = subject(kind, plan, input, history, nonce, i ? null : brief, row, picks);
+      const page = options.judge?.(row.id,taskId(brief),history);
+      const task = subject(kind, plan, input, history, nonce, i ? null : brief, row, picks, page?.choose);
       const item = assemble(task, row, position);
+      if (plan.timed) timeHints(item,plan.timed,media);
       // A requested configurable sample is distinct from a price, specification, default or stock fact.
       // Keep choices out of history and derive them solely from the replayable effective seed.
       if (type && !pool && !media && !invent && !options.lightForm && ['site','product','software'].includes(kind) &&
@@ -431,7 +411,7 @@ export function style(kind, facts, options = {}) {
         item.demo=[a+1,(a+1+(d>>8&3))%5+1,10+(d>>>10)%81];
       }
       picks.push(item);
-      history.push({ id:row.id, position, button:task.button, paint:task.paint, art:task.art,
+      history.push({ id:row.id, position, page:page?.record(task.seed), button:task.button, paint:task.paint, art:task.art,
         ...(task.lead && { lead:task.lead, bin:bins?.[task.lead-1] }),
         ...(task.type && { font:fontId(task), weight:weightBand(task.type), display:task.type.display?.role }) });
       if (history.length > 10) history.shift();
@@ -452,15 +432,15 @@ export function printStyles(result) {
     p.story && p.story.folder + '/sequence.txt. ' + p.story.cue,
     p.start && p.start.folder + '/opening.html and opening.css. ' + p.start.cue,
     (p.lead ? 'Lead with choice ' + p.lead + '. ' : '') + (p.aim || ''),
-    p.opening, p.placement, p.navigation, p.turn, 'On a phone, ' + p.phone[0].toLowerCase() + p.phone.slice(1),
+    p.opening, p.placement, p.navigation, p.story?.through??p.turn, 'On a phone, ' + p.phone[0].toLowerCase() + p.phone.slice(1),
     p.link, p.prompt || p.material,
-    p.demo && 'For a configurator with no given defaults, try option '+p.demo[0]+' then '+p.demo[1]+' in brief order (wrap short lists), '+p.demo[2]+'% along an open range. Skip conflicts.',
+    p.demo && 'Without defaults, try option '+p.demo[0]+' then '+p.demo[1]+' (wrap), '+p.demo[2]+'% on a range. Skip conflicts.',
     p.shot && 'If you control the view, '+p.shot[0].toLowerCase()+p.shot.slice(1),
     p.identity && 'For a new wordmark, '+p.identity+'.',
-    p.gradient && 'For light run gradient.mjs with your comma-separated hex colors and --at '+p.gradient.at+' --seed '+p.gradient.seed+'. Check both crops.',
-    p.paint && (p.palette ? 'Colors in opening.css. ' : '') + roles[p.paint],
-    p.type?.display ? (p.start ? 'Link font.css and keep OFL.txt. '+(p.type.display.role==='stacked'?'Use .title and .line. ':'Use .ts-title. ') : 'Add --start for font files. ') + p.type.note :
-    p.type && (p.start ? p.type.family + '. Link font.css and keep OFL.txt. Use .ts-title (' +
+    p.gradient && 'Run gradient.mjs with your comma-separated hex colors and --at '+p.gradient.at+' --seed '+p.gradient.seed+'. Check both crops.',
+    p.story ? p.story.ground : p.paint && (p.palette ? 'Colors in opening.css. ' : '') + roles[p.paint],
+    p.type?.display ? (p.start ? 'Link font.css. Keep OFL.txt. '+(p.type.display.role==='stacked'?'Use .title and .line. ':'Use .ts-title. ') : 'Add --start for font files. ') + p.type.note :
+    p.type && (p.start ? p.type.family + '. Link font.css. Keep OFL.txt. Use .ts-title (' +
       p.type.title + ', ' + (p.type.tracking ? p.type.tracking+'em' : 'native spacing') + '). Menu ' + p.type.menu + ', native spacing.' :
       p.type.family + ' in ' + p.type.folder + '. ' + p.type.note),
     p.test
@@ -470,7 +450,7 @@ export function printStyles(result) {
 if (import.meta.main ?? (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)))) {
   try {
     const flags = ['all', 'fresh', 'single', 'type', 'invent', 'json', 'start', 'story', 'gsap', 'embed', 'sheet'];
-    const strings = ['display', 'media', 'from', 'seed', 'count', 'at', 'pool', 'title', 'words', 'light'];
+    const strings = ['display', 'media', 'from', 'seed', 'count', 'at', 'pool', 'views', 'title', 'words', 'light', 'kinetic', 'scene', 'chapter', 'surface'];
     const { values, positionals } = parseArgs({
       allowPositionals: true, options: {
         image: { type:'string', multiple:true },
@@ -478,17 +458,20 @@ if (import.meta.main ?? (process.argv[1] && existsSync(process.argv[1]) && realp
       }
     });
     if (positionals.length !== 2) throw Error('Run style.mjs <kind> "<short factual summary>". See --help.');
-    for (const k of ['seed', 'count', 'pool']) if (values[k] !== undefined) {
-      if (!/^\d+$/.test(values[k])) throw Error('Pass a whole number to --' + k + '.');
+    for (const k of ['seed', 'count', 'pool', 'views']) if (values[k] !== undefined) {
+      if (!/^\d+$/.test(values[k])) throw Error('Use an integer for --' + k + '.');
       values[k] = Number(values[k]);
     }
-    if ((values.start||values.story) && values.from===undefined) throw Error('Use --from with --start or --story.');
-    if (values.gsap && !values.story) throw Error('Use --gsap with --story.');
+    if ((values.start||values.story) && values.from===undefined && !values.kinetic) throw Error('Use --from with --start or --story.');
+    const story = (values.story || ['chapter','surface','scene','views','gsap'].some(k=>values[k]!==undefined)) &&
+      (await import('./lib/page-draw.mjs')).pageDraw(...positionals,values);
     const sheet=values.sheet && (await import('./lib/sheet-source.mjs')).sheet(values);
-    let refine, title, action, light;
-    if (values.light!==undefined) {
-      const { lighting } = await import('./lib/light-source.mjs');
-      light=lighting(values,positionals[0],intent(positionals[1]));
+    let refine, title, action, art, lang;
+    const ui=values.image && values.media==='ui' && positionals[0]==='software';
+    if (!ui && values.light!==undefined) {
+      const { lighting, formats } = await import('./lib/light-source.mjs');
+      if(values.from==='auto')values.from=Object.keys(formats).filter(id=>index.get(id).kinds.includes(positionals[0])).join(',');
+      art=lighting(values,positionals[0],intent(positionals[1]));
     }
     if (values.title !== undefined || values.words !== undefined) {
       if (!values.start || (!values.type && values.media !== 'type') || (values.title !== undefined && values.words !== undefined))
@@ -497,14 +480,19 @@ if (import.meta.main ?? (process.argv[1] && existsSync(process.argv[1]) && realp
       const words = readWords(values.words,values.title);
       title = words.title;
       action = words.action;
+      lang = words.lang;
       refine = (p,f,tab,images,photos) => proofStarts(p,f,words,tab,images,photos,sheet?.take);
     }
     if (values.embed && !(values.image && refine)) throw Error('Use --embed with --image and --title or --words.');
-    if (values.image) {
+    if (values.kinetic!==undefined) {
+      art=(await import('./lib/kinetic.mjs')).kinetic(values,positionals[0],title);
+    } else if (ui) {
+      art=(await import('./lib/screen.mjs')).screens(values,lang);
+    } else if (values.image) {
       if (positionals[0]==='dashboard') throw Error('On dashboards keep --media. Skip --image and --pool.');
       if (!values.start || !['work','photo'].includes(values.media) ||
           values.image.length>24 || (values.pool !== undefined && values.pool!==values.image.length))
-        throw Error('Use --image 1–24 times with --start --media photo or work. Skip --pool.');
+        throw Error('Use --start --media photo or work and 1–24 --image files. Skip --pool.');
       const { picture } = await import('./lib/style-picture.mjs');
       const files = values.image.map(picture);
       if (new Set(files.map(item=>item.file)).size!==files.length) throw Error('Use distinct pictures.');
@@ -513,37 +501,45 @@ if (import.meta.main ?? (process.argv[1] && existsSync(process.argv[1]) && realp
         values.bins = files.map(item=>item.bin);
       }
     }
-    const result = style(...positionals, { ...values, title, action, lightForm:light?.pick });
+    const result = style(...positionals, { ...values, title, action, lightForm:art?.pick, judge:story?.judge });
+    const stories = story && result.picks.map(story.options);
+    function assemble(files) {
+      result.picks.forEach((p,i)=>{
+        if (files) p.start=files[i];
+        if (stories) p.story=story.build(p.kind,p.id,{...stories[i],paint:p.paint,palette:p.palette});
+        if (p.story?.motif) delete p.shot;
+      });
+    }
     if (values.start) {
       const { startFrames } = await import('./lib/frame-engine.mjs');
       async function start(tab,read) {
         let images, photos;
-        if (values.image) {
+        if (values.image && !ui) {
           const { paintDraws } = await import('./lib/paint-source.mjs');
           images = await paintDraws(result.picks,values.image,tab,read);
           if (values.embed) {
             const { proofPhotos } = await import('./lib/style-picture.mjs');
             photos = proofPhotos(result.picks,images,values.image,read);
+            // Extra files enter a motion preview only with both opt-ins.
+            if (values.scene && stories) for (const [i,s] of stories.entries()) {
+              if (s.scene&&values.image.length>=({wall:3,cut:2,pairing:2}[s.scene]||1))
+                s.stills=await photos(result.picks[i],null,['cut','wall','curtain','pairing'].includes(s.scene)?4:1);
+            }
           }
           result.picks.forEach((p,i)=>{ p.palette = images[i].palette; });
         }
         const files = await startFrames(result.picks,refine && (async (p,f)=>{
-          if (light) await light.draw(p,f,tab);
+          if (art) await art.draw(p,f,tab,read);
           await refine(p,f,tab,images,photos);
-        }),light?.layout);
-        result.picks.forEach((p,i) => { p.start = files[i]; });
+        }),art?.layout);
+        assemble(files);
         if (sheet) result.sheet = await sheet.save(tab,result.picks);
       }
       if (refine || values.image) {
         const { pictureLab } = await import('./lib/style-picture.mjs');
         await pictureLab(start);
       } else await start();
-    }
-    if (values.story) {
-      const { buildStory } = await import('./story.mjs');
-      for (const p of result.picks)
-        p.story = buildStory(p.kind, p.id, { task:p.task, seed:p.seed, gsap:!!values.gsap });
-    }
+    } else if (stories) assemble();
     console.log(values.json ? JSON.stringify(result) : printStyles(result));
   } catch (error) {
     console.error(error.code?.startsWith('ERR_PARSE_ARGS') ? 'Check style.mjs --help for supported flags.' : error.message);

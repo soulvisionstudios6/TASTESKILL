@@ -264,7 +264,10 @@ const NAMED = hostsIn(section('### Hosts that are only named'));
     const vars = [...t.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*[\w$.[\]()?]*\.(?:textContent|innerText|nodeValue)\b/g)].map((m) => m[1]);
     for (const m of t.matchAll(SINK)) {
       const rhs = m[1];
-      if (/\.(?:textContent|innerText|nodeValue)\b/.test(rhs) || vars.some((v) => new RegExp(`(?<![\\w$.])${v.replace(/\$/g, '\\$')}(?![\\w$])`).test(rhs))) bad.push(`${rel(f)}:${lineOf(t, m.index)}: ${m[0].trim().slice(0, 90)}`);
+      const names = rhs.match(/(?<![\w$.])[A-Za-z_$][\w$]*/g) || [];
+      if (/\.(?:textContent|innerText|nodeValue)\b/.test(rhs) || names.some(name => vars.includes(name))) {
+        bad.push(`${rel(f)}:${lineOf(t, m.index)}: ${m[0].trim().slice(0, 90)}`);
+      }
     }
   }
   check(runtime.length > 50 && !bad.length, `the kit's runtime never sets HTML from text it read from the page (${runtime.length} files)`, bad.join('\n'));
@@ -283,6 +286,22 @@ try {
   fs.mkdirSync(path.join(site, '.git')); fs.writeFileSync(path.join(site, '.git', 'config'), 'hidden');
   const linked = link(secret, path.join(site, 'leak'));
   const { serveFolder } = await import(pathToFileURL(path.join(LIB, 'serve.mjs')).href);
+  // Two builders may check different projects at the same time. Both servers
+  // must already own the advertised port before the caller opens the URL.
+  const first = await serveFolder(site);
+  try {
+    const second = await serveFolder(sibling);
+    try {
+      const local = s => s.server.address().address === '127.0.0.1' &&
+        s.port > 0 && s.port === s.server.address().port;
+      const read = (s, file) => fetch(s.url(file), { redirect: 'error' }).then(x => x.status);
+      check(local(first) && local(second) && first.port !== second.port &&
+        await read(first, path.join(site, 'index.html')) === 200 &&
+        await read(first, path.join(site, 's.txt')) === 404 &&
+        await read(second, path.join(sibling, 's.txt')) === 200,
+        'parallel previews use distinct loopback ports and serve their own files');
+    } finally { await second.close(); }
+  } finally { await first.close(); }
   const srv = await serveFolder(site, { from: 0, page: path.join(site, 'index.html') });
   const ask = (p, method = 'GET', host = `127.0.0.1:${srv.port}`) => new Promise((res) => {
     const r = http.request({ host: '127.0.0.1', port: srv.port, path: p, method, headers: { host } }, (x) => { let b = ''; x.on('data', (d) => b += d); x.on('end', () => res({ status: x.statusCode, body: b })); });

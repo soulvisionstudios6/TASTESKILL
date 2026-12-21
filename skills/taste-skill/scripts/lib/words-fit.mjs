@@ -12,9 +12,12 @@ export function openingWords(fragment,words) {
   const title=first+(second?' <span class="line">'+second+'</span>':'');
   let result=fragment.replace(/(<h1 class="title">)<!--.*?-->/,(_,start)=>start+title);
   if(words.brand)result=result.replace(/<nav [^>]+>/,tag=>tag+'<span data-ts-home>'+escape(words.brand)+'</span>');
+  // A gallery can use the last navigation link instead of a separate button.
+  if(words.action && !fragment.includes('class="action"'))result=result.replace('</nav>',()=>
+    '<span data-ts-keep>'+escape(words.action)+'</span></nav>');
   if(words.context)result=result.replace(/(<(?:p class="context"|div class="scope")>)<!--.*?-->/,
     (_,start)=>start+escape(words.context));
-  if(words.lang && /^[a-z\d-]+$/i.test(words.lang))result=result.replace(/(<section class="ts-[a-z-]+")>/,(_,start)=>start+' lang="'+words.lang+'">');
+  if(words.lang && /^[a-z\d-]+$/i.test(words.lang))result=result.replace(/<section class="ts-[a-z-]+"/,start=>start+' lang="'+words.lang+'"');
   return result;
 }
 
@@ -87,7 +90,9 @@ async function render(source, view, ink, fit, fold, stack) {
     if (menu) {
       menu.replaceChildren();
       if(brand&&!desk)add(menu,brand).dataset.tsHome='';
-      for (const label of labels || []) add(menu,label);
+      const keep=!action&&!desk&&next;
+      for(const label of labels||[])if(label!==keep)add(menu,label);
+      if(keep)add(menu,keep).dataset.tsKeep='';
       if(view&&navigation)arrange=fold(menu,true);
     }
     if (info) info.textContent = context || '';
@@ -137,18 +142,21 @@ async function render(source, view, ink, fit, fold, stack) {
     await Promise.all(images);
   }
   const selector='.'+root.className+' > .title';
-  let edge, large, small, wide, map;
+  let edge, phone, large, small, wide, map;
   for (const rule of base.sheet.cssRules) {
     if (rule.selectorText===selector && rule.style.fontSize) large=rule;
     // Fit the two base grids. Ignore a second drawing or a compact tool
     // layout with its own heading size on short landscape screens.
-    const bp=/^(not all and )?\(max-width:\s*(\d+)px\)$/.exec(rule.conditionText);
+    const bp=/^(not all and )?\(?\(max-width:\s*(\d+)px\)(?: or |$)/.exec(rule.conditionText);
     if(!bp)continue;
     const rules=Array.from(rule.cssRules);
     if(bp[1])wide=rules.find(item=>item.selectorText===selector);
     else {
-      map=rules.find(item=>item.selectorText==='.'+root.className).style;
+      const grid=rules.find(item=>item.selectorText==='.'+root.className);
+      if(!grid?.style.gridTemplateAreas)continue;
+      map=grid.style;
       edge=Number(bp[2]);
+      phone=rule.conditionText;
       small=rules.find(item=>item.selectorText===selector&&item.style.fontSize);
     }
   }
@@ -197,7 +205,7 @@ async function render(source, view, ink, fit, fold, stack) {
     return {width,...report,around};
   }
   const stop = desk ? 18 : 20;
-  const screen = narrow => narrow ? '(max-width: '+edge+'px)' : 'not all and (max-width: '+edge+'px)';
+  const screen = narrow => narrow ? phone : 'not all and '+phone;
   function solve(narrow, data) {
     const original = narrow && small || large;
     const size = original.style.fontSize;

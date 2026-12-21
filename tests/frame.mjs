@@ -1,5 +1,6 @@
 // node tests/frame.mjs [--no-browser]. Validate the vocabulary first. Then
 // render every exported layout, including all title anchors, in isolation.
+import { withoutComments, textOnly } from '../skills/taste-skill/scripts/lib/source-markup.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,6 +51,7 @@ function catalogue() {
       const size=checkMap(id,plan);
       const {css,fragment,cue}=frame(id,position);
       assert.equal(cue,plan.cue);
+      assert.equal(css.includes('--ts-opening'), !desk, id);
       if(id==='library'){
         assert.match(fragment,/class="action"><!-- Link to collection/);
         assert.match(fragment,/class="work"><!-- Featured work/);
@@ -64,7 +66,7 @@ function catalogue() {
       assert.equal((css.match(/grid-template-areas:/g)||[]).length,plan.short?3:2);
       assert.equal((fragment.match(/class="/g)||[]).length,size+1);
       assert.equal((fragment.match(/<h1 /g)||[]).length,1);
-      assert.equal(fragment.replace(/<!--.*?-->|<[^>]+>|\s/g,''),'','no placeholder copy');
+      assert.equal(textOnly(withoutComments(fragment)).trim(), '', 'no placeholder copy');
       assert(!/undefined|NaN|https?:|@import|!important/.test(css+fragment),id);
       assert(!/<!--.*--.*-->/.test(fragment),id);
       assert.match(fragment,new RegExp('<section class="ts-'+id+'">'));
@@ -204,6 +206,8 @@ function inspect() {
     const areas=[...g.gridTemplateAreas.matchAll(/"([^"]+)"/g)];
     if(!areas.length||rows!==areas.length||areas.some(([,s])=>s.split(' ').length!==cols)) fail('implicit tracks',cols,rows,areas.length);
     if(root.scrollWidth>innerWidth+1)fail('overflow',root.scrollWidth);
+    if(!node.hasAttribute('data-desk')&&root.offsetHeight<innerHeight-1)
+      fail('unintended next section',innerHeight-root.offsetHeight);
     for(const photo of root.querySelectorAll('img')){
       const {clientWidth:w,clientHeight:h}=photo;
       const fit=getComputedStyle(photo).objectFit;
@@ -454,6 +458,17 @@ async function turnViews(tab){
       first=false;
     }
   }
+  // A near-square artboard used to reserve 60svh even when the actual
+  // drawing was much shorter. Keep the spare height available for text.
+  await tab.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,mobile:false,deviceScaleFactor:1});
+  const excess=await tab.evaluate(()=>{
+    const root=document.querySelector('[data-key="section"]').shadowRoot;
+    const drawing=root.querySelector('[data-ts-tall]');
+    drawing.setAttribute('viewBox','1000 148 560 553');
+    const r=drawing.getBoundingClientRect();
+    return r.height-r.width*553/560;
+  });
+  assert(Math.abs(excess)<1,'portrait drawing added '+excess+'px of unused space');
   console.log('ok - shared state and one drawing across rotation, including either drawing alone');
 }
 
@@ -548,6 +563,38 @@ async function withPhoto(tab) {
   console.log('ok - opposite picture edges, portrait and doorway crops and the full-frame option');
 }
 
+// A two-line header with unknown height still shares the first screen.
+// Check the actual boundary, not just the presence of a viewport unit.
+async function firstScreen(tab) {
+  const {css,fragment}=frame('script');
+  for(const [width,height] of [[1440,900],[390,844]]){
+    await tab.call('Emulation.setDeviceMetricsOverride',{width,height,mobile:false,deviceScaleFactor:1});
+    const result=await tab.evaluate(({css,fragment})=>{
+      document.head.replaceChildren();
+      document.body.style='margin:0; font:16px/1.35 Arial,sans-serif';
+      document.body.innerHTML='<style>'+css+'</style><div data-ts-start><header>Home</header>'+fragment+'</div><main>Programme</main>';
+      scrollTo(0,0);
+      const get=s=>document.querySelector(s), title=get('h1'), lead=get('.context');
+      get('.menu').remove();
+      title.textContent='Exhibition';
+      lead.textContent='Prints from home.';
+      get('.action').innerHTML='<button>View prints</button>';
+      const main=get('main'),work=get('.work'),header=get('header');
+      const result=[];
+      for(const size of [57,118]){
+        header.style.height=size+'px';
+        result.push(Math.round(main.getBoundingClientRect().top));
+      }
+      result.push(parseFloat(getComputedStyle(title).fontSize)>2*parseFloat(getComputedStyle(lead).fontSize));
+      work.style.height='135svh';
+      const bottom=main.getBoundingClientRect().top;
+      result.push(bottom>innerHeight*1.35 && bottom>=work.getBoundingClientRect().bottom);
+      return result;
+    },{css,fragment});
+    assert.deepEqual(result,[height,height,true,true],width+'px external header, type and content growth');
+  }
+}
+
 async function browserChecks() {
   const b=startChrome({args:['--disable-gpu','--disable-extensions','--disable-background-networking']});
   try {
@@ -600,6 +647,8 @@ async function browserChecks() {
     await turnViews(tab);
     await shortViews(tab);
     await inspectWorkspaces(tab,cases,tableFocus);
+    await firstScreen(tab);
+    console.log('ok - opening shares the first screen with an external header and grows with its content');
   } finally { await b.close(); }
 }
 

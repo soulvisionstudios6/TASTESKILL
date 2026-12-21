@@ -1,16 +1,14 @@
 #!/usr/bin/env node
 /*
-  Local, read-only exercise. Node 22+.
+  Read-only, Node 22+.
     node <skill>/scripts/direct.mjs <kind> "<summary>" [--media photo | --invent] [--json]
-  Summarize in English or German. Omit names, private text and shell syntax.
-  kind: product, software (marketing), portfolio, place, site, dashboard (the tool).
-  --media for supplied photo, film, work, model, ui, data or type.
-  --invent only without assets for an open product shape, industry-neutral software demo
-    or requested graphic study.
-  --pool 2–100 strong subjects in source order. Number from 1. Skip dashboards.
+  Public English or German facts. No names or shell syntax.
+  product | software (marketing) | portfolio | place | site | dashboard (tool)
+  --media photo|film|work|model|ui|data|type
+  --invent only without assets for open products, neutral software demos or requested studies.
+  --pool 2–100 good subjects in order from 1. Skip dashboards.
     With --invent, portfolio studies get up to three techniques.
-  --type suggests a Latin font unless media is type. Keep OFL.txt, link font.css
-    and set font-family with fallbacks for your language.
+  --type Latin face unless --media type. Link font.css, keep OFL.txt and set fallbacks.
   --series N rotates sibling projects from 1.
   --against report.json varies a 1440px look. Skip dashboards.
   --variant N tries another view. --seed 0–4294967295 repeats it across folders.
@@ -18,6 +16,9 @@
 import './lib/help.mjs';
 import { existsSync, readFileSync, realpathSync, lstatSync } from 'node:fs';
 import { hash, ranked } from './lib/style-random.mjs';
+import { workshop } from './lib/journey.mjs';
+import { timedSubject } from './lib/timed-work.mjs';
+import { timetable } from './lib/art-brief.mjs';
 import { typeTrial } from './lib/style-type.mjs';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -28,15 +29,15 @@ export const directions = JSON.parse(readFileSync(new URL('../library/directions
 // Each works with one still.
 const photos = [
   'Let one word cross the frame. Check contrast.',
-  'Align shots with type, largest in the middle.',
-  'Frame a central shot with the name and one fact.',
-  'Float a whole print. Tuck type beside it.',
-  'Fit type in the uncropped shot. Keep links clear.',
+  'Set the photo largest in the middle. Type at edges.',
+  'Frame the shot with name and action.',
+  'Hold all four edges. Title at the foot.',
+  'Fit type in the uncropped shot.',
   'Set a strip of the photo between lines of type.',
-  'Slide type behind a near edge.',
-  'Lift a shot from lower right. Action in margin.',
-  'Fill the screen. Keep words in one quiet corner.',
-  'Match two shots in scale or pair a shot with a detail.'
+  'Slip type behind a near edge.',
+  'Photo low right. Action in margin.',
+  'Fill the screen. Title low in one corner.',
+  'Pair the whole with a detail.'
 ];
 
 // Pair each film cue with its composition.
@@ -53,34 +54,34 @@ const film = {
 const framing = (scene, surface, clip) => ({ scene, surface, clip });
 const studies = {
   product: [
-    'Look up across a work surface. Show its near edge.',
+    'Look across the near edge at hand level.',
     'One uninterrupted field. Action below the silhouette.',
-    'Look down. Fit type to a curve. Tilt on inspection.',
-    'Look through the object. Set type along the rim.',
-    'Start at the shadow. Reveal the room in a reflection.',
-    'Aim a diagonal edge at the action.',
-    'Show two scales. Move the close-up on input.',
-    'Fill the screen with a working detail. Pull back on scroll.',
-    'Let visitors move one part. Put price with choices below.',
-    'Join two parts around the name. Label illustrative steps.'
+    'Look down. Set type on a curve. Tilt on inspection.',
+    'Look through the object. Fit type to the rim.',
+    'Start in shadow. Find the room in a reflection.',
+    'Aim a diagonal at the action.',
+    'Link two scales. Move the close-up on input.',
+    'Pull back from a working detail.',
+    'Move a part. Keep price with choices below.',
+    'Join two parts at the name. Label mock steps.'
   ],
   software: [
     framing('Fill the top with a detail. Title low. Pull back to the full result.',
-      'Use one color.'),
+      'Extend its light.'),
     framing('Edit a central input. Show its effect out to both edges.',
-      'Use its color.'),
+      'Sample the input.'),
     framing('Carry a result across a seam. Fit type to the changed edge.',
-      'Match colors.'),
+      'Continue its surface.'),
     framing('Widen a title gap around the result. Rejoin it on phones.',
-      'Use one ink.'),
+      'Pick up its ink.'),
     framing('Run output edge to edge. Edit in place. Keep words together.',
-      'Keep its color.'),
+      'Carry its tint.'),
     framing('Run the finished work off the left. Trace a detail to its source.',
-      'Keep its paper.'),
+      'Show its grain.'),
     framing('Center the result between offer and action. Pull back for context.',
-      'Use one vivid ink.'),
+      'Let a shadow move.'),
     framing('Line samples along one edge. Open the choice across the rest.',
-      'Match its color.'),
+      'Extend the crop.'),
     {
       scene: 'Move from top left to low right. End the title where the result changes.',
       surface: 'Accent the change.',
@@ -90,97 +91,97 @@ const studies = {
       'Share its light.')
   ],
   portfolio: [
-    framing("Join works at a shared shape. Hold it on change.",
-      "Carry one color."),
-    framing("Pull back from a life-size detail. Hold the name.",
-      "Use a color from it."),
-    framing("Set one title per line. Open a work between lines.",
-      "Sample its color for links."),
-    framing("Unfold from the top edge. Keep contact below.",
-      "Keep its light."),
-    framing("Hold work in the center. Swap at one scale.",
-      "Title and index on opposite sides."),
-    framing("Meet the name at a strong edge. Trace it to a detail.",
-      "Extend one color."),
-    framing("Align unlike works where used. Change scale.",
-      "Match their light."),
-    framing("Let work fill a screen. Keep contact in reach.",
-      "Keep all four edges."),
-    framing("Pull the chosen work up behind a low stack of titles.",
-      "Accent the choice."),
-    framing("Run work into a slim right margin of type. Follow that edge.",
-      "Match the edge color.")
+    framing('Join works at a shared shape. Hold it on change.',
+      'Carry one color.'),
+    framing('Hold the name. Pull back from a detail.',
+      'Use a color from it.'),
+    framing('Open a work between two titles.',
+      'Sample link color from it.'),
+    framing('Unfold from the top edge. Keep contact below.',
+      'Keep its light.'),
+    framing('Hold work in the center. Swap at one scale.',
+      'Title and index on opposite sides.'),
+    framing('Join the name to an edge in the work.',
+      'Extend one color.'),
+    framing('Align unlike works where used. Change scale.',
+      'Match their light.'),
+    framing('Let work fill a screen. Keep contact in reach.',
+      'Keep all four edges.'),
+    framing('Lift the work behind low titles.',
+      'Accent the choice.'),
+    framing('Run work into a slim right margin of type.',
+      'Match the edge color.')
   ],
   place: [
     framing('Use the light in the strongest material.',
-      'Set type in that light.', film.span),
-    framing('Pull back from a detail. Keep arrival times in sight.',
-      'Move from shade to daylight.', film.crop),
-    framing('Follow the visit. Change scale at its high point.',
+      'Set type in shade.', film.span),
+    framing('Pull back from a detail. Keep arrival times in view.',
+      'Move into daylight.', film.crop),
+    framing('Change scale at the high point of a visit.',
       'Match the hour.', film.sequence),
-    framing('Repeat the shape of an object visitors handle at two scales.',
+    framing('Show the same tool in hand and up close.',
       'Carry its color up.'),
     framing('Find one guest in a crowd.',
       'Match both backgrounds.'),
-    framing('Hold the visitor still. Change the view to show a choice.',
+    framing('Hold framing. Switch views on selection.',
       'Run it behind the menu.', film.anchor),
-    framing('Break a printed programme at the first choice.',
-      'Use one ink on local color.', film.type),
+    framing('Split a printed programme at the first choice.',
+      'Choose one ink.', film.type),
     framing('Frame the destination through a door.',
       'Set type in shade. Light the far end.', film.entry),
-    framing('Give directions once on the way in.',
+    framing('Trace one path to the entrance.',
       'Save strong color for arrival.'),
-    framing('Cut from a long view to a detail worth the trip.',
+    framing('Cut from the skyline to a detail.',
       'Sharpen contrast up close.', film.detail)
   ],
   site: [
-    framing('Space elements by a real unit. Change them with it.',
+    framing('Set spacing by a unit the visitor can change.',
       'Extend its color.', film.sequence),
-    framing('Reveal a whole that changes how a detail reads.',
+    framing('Pull back to explain a detail.',
       'Crop high. Title in shadow.', film.crop),
-    framing('Link the verbs in a sentence to real actions.',
+    framing('Link verbs in a sentence to real actions.',
       'Use two inks unevenly.', film.type),
-    framing('Clear a dense field at the first decision.',
+    framing('Clear space at the first decision.',
       'Drop the background color.'),
-    framing('Cut along a real edge. Follow it through one transition.',
+    framing('Follow an edge through the cut.',
       'Split the header there.', film.span),
-    framing('Let a detail change the larger picture.',
+    framing('Change the whole through one detail.',
       'Give it high contrast.'),
     framing('Borrow the reading order of a real object.',
       'Extend its surface under the menu.'),
-    framing('Retrace the steps from a result.',
+    framing('Work back from a result.',
       'Set type in the gap it leaves.', film.reverse),
-    framing('Hold an object still. Change scale around it.',
+    framing('Change scale around a still object.',
       'Soften distant color.', film.anchor),
     framing('Make the main question a control.',
       'Show an answer before input.', film.detail)
   ],
   dashboard: [
     'Allow for the longest value. Align comparisons.',
-    'Hold position across views. Mark evidence for the selection.',
-    'Act on the record when safe. Keep local actions on the keyboard.',
-    'Lead with the next decision. Keep other work in reach.',
+    'Hold position. Mark evidence for the selection.',
+    'Use keys for safe actions on the row.',
+    'Lead with the next decision.',
     'Keep focus and position on updates. Allow long names.',
-    'Show scope, choice and effect without relying on color.',
+    'Show scope and effect without relying on color.',
     'Explain an outlier in one action.',
-    'Give more space to difficult comparisons.',
-    'Open details without shifting the reading edge.',
+    'Make room for hard comparisons.',
+    'Show details without shifting labels.',
     'Group controls in keyboard order.'
   ]
 };
 
 // A visitor enters a physical size to get a price.
 const measures = [
-  'Edit size above a full-width sample and price.',
-  'Pull both ends apart. Put size and price in the gap.',
-  'Grow from the center. Keep size and cost together.',
-  'Edit the full piece. Fix price to its lower edge.',
-  'Add real units. Show the cost of one more.',
-  'Align input and price at a seam. Keep them close.',
-  'Frame one field and its price with the work.',
-  'Cut to length. Show what fits below.',
-  'Anchor the top. Move size and price with the base.',
-  'Build from the floor. Keep cost at the top.'
+  'Edit the size above a full-width sample.',
+  'Set price between moving edges.',
+  'Expand from the center as size changes.',
+  'Pin price to the lower edge.',
+  'Price one more unit.',
+  'Align size and price at a seam.',
+  'Frame the field in the sample.',
+  'Cut to length. Show what fits.',
+  'Move size and price with the base.',
+  'Build from the floor. Keep price above it.'
 ];
 
 function dimension(kind, facts) {
@@ -194,72 +195,72 @@ function dimension(kind, facts) {
 
 // A public event with no pictures. Show the activity through its own timing.
 const sessions = [
-  'Fit the name to a pause. Resume on input.',
-  'Move the activity through large start-time digits.',
-  'Run the visit across the page. Slow at the highlight.',
-  'Fit a playable moment into the title.',
-  'Let visitors rebuild the result above the title.',
-  'Connect opposite moments with the title.',
-  'Let visitors set the pace of the name.',
-  'Fill the frame with an instant. Pull back to its time.',
-  'Expand a working strip below the title.',
-  'Arrange parts around the name. Let visitors play one.'
+  'Leave a gap in the name for the act.',
+  'Frame the act inside its start time.',
+  'Follow one highlight to its time.',
+  'Play a sample in the title.',
+  'Let each visitor add one mark.',
+  'Meet at the midpoint of the bill.',
+  'Set type to the pace of the act.',
+  'Start with a frame. Reveal its time.',
+  'Unroll the bill from one name.',
+  'Build a full scene from one gesture.'
 ];
 
 // Show the curatorial idea in the work.
 const exhibits = [
-  'Title between two details. Pull back.',
-  'Follow a line from the title into a second work.',
-  'Nest the whole in a detail. Match one point.',
-  'Tuck the heading behind a near edge. Offer the whole.',
-  'Match two crops in scale. Show both originals below.',
-  'Center a tall work. Align its name with a discovery.',
-  'Fit type to an edge. Expand the work past it.',
-  'Align fragments. Replace one with the title.',
-  'Enlarge within resolution. Keep the whole in reach.',
-  'Hang a work from one letter. Extend one color.'
+  'Rejoin two details across the title.',
+  'Follow a line into the next work.',
+  'Hold one point across scales.',
+  'Set the title along a near edge.',
+  'Compare two crops at one scale.',
+  'Center a tall work between two details.',
+  'Grow the work past the type.',
+  'Replace a fragment with the title.',
+  'Zoom up to full resolution.',
+  'Align a work under one letter.'
 ];
 
 // Services without supplied pictures.
 const services = [
-  'Fit a sentence to the outline. Pull back.',
-  'Input above, result below. Pause at the change.',
-  'Follow a detail through a gap in the heading.',
-  'Meet two surfaces. Reveal the change along the join.',
-  'Let two inputs change an answer below the offer.',
-  'Slide the work left to meet a key word.',
-  'Open a central detail sideways.',
-  'Carry one word of the offer into a close-up.',
-  'Open a sample between a tool and its effect.',
-  'Frame the offer with matching parts. Join on scroll.'
+  'Trace a working edge. Pull back.',
+  'Stack request over result.',
+  'Cut from tool to detail at one scale.',
+  'Link the two ends of the job.',
+  'Let one choice change the scope.',
+  'Hold the work still. Move its title.',
+  'Open a detail sideways.',
+  'Match a detail before and after.',
+  'Open one step at working size.',
+  'Fit both halves at a join.'
 ];
 const themes = ['tension', 'echoes', 'heat', 'the edge of water', 'metal', 'a seam', 'rhythm', 'traces of wear', 'weight', 'a change of scale', 'transparency', 'a reflection'];
 
 const schedules = [
-  'Fit the day to a shared axis. Keep the old slot visible while moving.',
-  'Show both bookings over the exact minutes they share.',
-  'Size gaps by duration. Preview the selected job inside a real gap.',
-  'Keep times still. Align a proposed move with the current booking.',
-  'Start on the clash. Preview alternatives beside it. Show why each fits or fails.',
-  'Follow one resource across its bookings. Mark travel gaps if known.',
-  'Show blocks by duration. Read both times at the proposed position.',
-  'Fit the full interval above a close view of the affected minutes.',
-  'Mark shared gaps across resources. Explain the nearest miss.',
-  'Hold a preview still. Shift time below it to test new slots.'
+  'Move work along one day. Keep its old time.',
+  'Shade only the overlapping minutes.',
+  'Preview the full job in a real gap.',
+  'Align old and proposed bookings.',
+  'Open on a clash. Compare options.',
+  'Track one resource, including known travel.',
+  'Align both times to the proposed position.',
+  'Open the affected minutes below the day.',
+  'Explain why the nearest gap is too short.',
+  'Move time under a fixed preview.'
 ];
 
 // A shared supply can run out.
 const allocations = [
-  'One balance per supply, claims in order. Mark the first shortfall.',
-  'Open on one shortage. Show its balance and numbered claims in the full order.',
-  'Align queues by priority. Link a changed balance to displaced claims.',
-  'Run the balance down the queue. Mark the last claim that fits.',
-  'Divide a strip per supply into shares. Open one below it.',
-  'Cross demand with destinations. Show fit and reason at each crossing.',
-  'Move one claim. Compare balances and name any displaced claims.',
-  'Cut each claim out of the remaining stock in its own row. Preview new cuts against old. Start in the queue.',
-  'Match a horizontal queue to balances below. Keep names with amounts.',
-  'Group blocked work by priority. Show the smallest fix per block.'
+  'Line up claims against one balance.',
+  'Start on the first shortage. Reveal the queue.',
+  'Show who loses a place on a priority change.',
+  'Mark the last claim that fits the balance.',
+  'Divide each supply into shares.',
+  'Align each destination with its demand.',
+  'Move a claim. Show the displaced work.',
+  'Cut remaining stock by row. Preview each claim.',
+  'Align a queue above the balance.',
+  'Group by priority. Show the smallest fix.'
 ];
 
 // Match the layout to the comparison.
@@ -278,43 +279,43 @@ const readings = [
 
 // Settings may apply at several levels.
 const rules = [
-  'Pair a control with a live example. List other affected cases.',
-  'Read across from rule to exception to result. Preserve order on phones.',
-  'Set the default above exceptions. Link each to its control.',
-  'Align the local and wider rules. Mark differences where edited.',
-  'Trace an affected item to its rule. Return to that item.',
-  'Edit rules around a fixed example. Update it on each change.',
-  'Align related choices. Label exceptions by group and effect.',
-  'Group by recipient. Keep global choices in reach during local edits.',
-  'Pair similar rules with one case they treat differently.',
-  'Navigate by exception. Show effects and how to restore defaults.'
+  'Preview one example beside the control.',
+  'Read across from rule to exception to result.',
+  'Pin the default above its exceptions.',
+  'Compare local and shared values inline.',
+  'Visit the rule from an item and return.',
+  'Edit around a fixed live example.',
+  'Group by effect. Explain exceptions in place.',
+  'Edit by recipient. Keep defaults in reach.',
+  'Find a case the two rules treat differently.',
+  'Open on exceptions. Offer a reset preview.'
 ];
 
 const crops = [
-  'Light the selected part of the full source. Set format below.',
-  'Edit inside the real page. Keep other formats in the margin.',
-  'Fit formats side by side at equal height. Edit each in place.',
-  'Edit at full width. Keep settings and outputs directly below.',
-  'Line up sources by a dark work area. Fit tools to the active corner.',
-  'Draw each crop on the source above the results. Stress the active one.',
-  'Align wide and narrow crops at one focal point. Place tools where they meet.',
-  'Edit one output at reading size. Return to the group with the edit intact.',
-  'Edit on a light desk. Extend the original past the mask during adjustment.',
-  'Expand one output in reading order. Keep tools and size beside it.'
+  'Light the selected part. Switch format below.',
+  'Edit on the page. Store other crops beside it.',
+  'Compare at one height. Edit either in place.',
+  'Edit full width above both results.',
+  'Align tools to the active corner.',
+  'Mark both crops over one source. Highlight one.',
+  'Join tall and wide crops at the focal point.',
+  'Edit at reading size. Keep it on return.',
+  'Show the original outside the moving mask.',
+  'Expand a crop beside its size and tools.'
 ];
 
 // A single approval need not have revisions.
 const revisions = [
-  'List changes with pairs of equal-scale details. Open the work in place.',
-  'Fill the view with one detail. Navigate on the whole. Match points on switch.',
-  'Slide a divider across the change. Offer each version alone by key or tap.',
-  'Put notes between versions. Point to both details. Link zoom and pan.',
-  'Fill the width with current work. Offer a hold and a toggle for the last.',
-  'Trace one detail across all revisions. Mark the current decision.',
-  'Fit feedback beside stacked versions. Lock point and scale.',
-  'Place the pair above a detail. Link selections both ways.',
-  'Annotate in the nearest margin. Restore the old detail under each note.',
-  'Expand a marked region into a comparison. Keep it visible. Label versions.'
+  'List equal-scale pairs. Inspect in place.',
+  'Navigate the full image above a linked detail.',
+  'Slide a divider or swap by key or tap.',
+  'Place notes between versions. Sync pan and zoom.',
+  'Toggle the old view over the current one.',
+  'Track a point through all revisions.',
+  'Stack versions at one scale beside notes.',
+  'Select in the pair or in the detail below.',
+  'Open the old crop under each note.',
+  'Expand one marked region across versions.'
 ];
 
 // Invent only what the brief leaves open.
@@ -354,24 +355,24 @@ const sources = {
     'Two thin ellipses touching off center. Try one warm and one cool reflection from the room.'
   ],
   software: [
-    'a subtitler fitting the last line to the last frame of a black and white film',
-    'a passenger chasing a delayed connection on a yellow departure board',
-    'a fabric buyer checking a cobalt swatch against a new dye lot',
-    'a guide saving a contour map with a red route before losing signal',
-    'a teacher correcting a pencilled music score in green ink',
-    'a family finding seats together in a dark auditorium',
-    'a cyclist checking battery range against a painted green route',
-    'a designer testing variable type on a street poster',
-    'a team recovering a revision from a faded blueprint',
-    'a photographer locating a negative on a contact sheet',
-    'an engineer aligning two takes by the missing beat',
-    'a broadcaster cueing a replay at a court line',
-    'a technician loading a forecast of the coastal wind',
-    'a curator matching faded letters with a transcription',
-    'a dispatcher rerouting a green crate between bays',
-    'a reader reserving the last copy of a red clothbound book',
-    'a studio showing a polished steel object from another angle',
-    'a baker scaling a bread recipe by rows of loaves'
+    'fitting subtitles to the last frame',
+    'finding a connection after a delay',
+    'checking a dye lot against a swatch',
+    'saving a trail map before losing signal',
+    'correcting a score in green pencil',
+    'finding adjacent theatre seats',
+    'checking battery range along a cycle route',
+    'testing variable type on a street poster',
+    'recovering a blueprint revision',
+    'finding a negative on a contact sheet',
+    'syncing takes at a missing beat',
+    'cueing a replay at the touchline',
+    'checking wind before setting sail',
+    'matching a transcription to faded letters',
+    'rerouting a crate between bays',
+    'reserving the last copy of a book',
+    'turning a polished steel part',
+    'scaling a recipe to fill a bread oven'
   ]
 };
 
@@ -409,13 +410,13 @@ function invention(kind, seed, variant, id, pool, lead) {
 }
 
 const material = {
-  photo: 'Lead once. Check phone crop, contrast and credit. Use previews in srcset.',
-  film: 'Choose poster and final frame. Keep the story clear paused, with reduced motion or on playback failure.',
-  work: 'Keep proportions and credits. Never invent commissions to fill gaps.',
-  model: 'Keep silhouette and scale. Ground the object with contact and reflection. Prepare a convincing still.',
-  ui: 'Use real interface terms. Keep the selected item, its content and nearby controls in sync across views.',
-  data: 'Mark the finding on matched scales. Follow brand colors first. Emphasize changes. Check bounds and totals.',
-  type: 'Start on one letter. Recompose for narrow screens. Verify variable axis tags and limits in the font.'
+  photo: 'Lead once. For the phone crop see look.mjs --assets with --cover. Check contrast and credit. Use previews in srcset.',
+  film: 'Pick a poster and end frame. Check paused, reduced and failed playback.',
+  work: 'Keep proportions and credits. Never fake commissions.',
+  model: 'Keep scale and silhouette. Show contact and reflection. Supply a still.',
+  ui: 'Use real interface terms. Sync choices, content and controls.',
+  data: 'Mark the finding on matched scales. Use brand colors first. Check bounds and totals.',
+  type: 'Start on one letter. Refit on phones. Check font axis names and limits.'
 };
 
 // Drop explicit exclusions before matching topics. Preserve the subject
@@ -572,10 +573,28 @@ export function prepare(kind, brief, { media, against, invent = false, type = fa
   const subject = kind === 'portfolio' ?
     facts.replace(/ by (?:different|other|several) photographers /g, ' photos ')
       .replace(/ draft (?=(?:an? )?(?:(?:project|short|brief|commission) )?(?:enquiry|inquiry|message|email) )/g, ' ') : facts;
+  // A showroom and commissions point to a maker at work.
+  const maker = kind === 'site' && facts.includes(' workshop ') &&
+    / (showrooms?|selected work|commissions?|framing|cabinet makers?|restoration) /.test(facts) &&
+    !/ (class(?:es)?|courses?|learn\w*|students?|lessons?|teach\w*) /.test(facts);
+  const local = kind === 'site' || kind === 'place';
+  const bill = local && timetable(facts);
+  const bench = local && workshop(facts);
+  const job = bench === 'class' ? null : bench;
+  const timed = kind === 'software' && timedSubject(facts);
+  const timing = timed && (timed === 'heartbeat' ? 'trigger' : 'time-cost');
+  const scheduled = row => bill && (row.id === 'calendar' || row.id === 'live-date');
   const matches = directions[kind].map((row) => {
     const terms = row.id === 'preferences' && scoped ? [...row.cues, 'notifications', 'notification'] :
       row.makers ? [...row.makers, ...row.cues] : row.cues;
     const hits = terms.filter(cue => subject.includes(' ' + cue + ' '));
+    if (row.id === timing && !hits.length) hits.push(timed);
+    if (job && row.id === (kind === 'site' ? 'process-led' : 'repair')) hits.push(job);
+    if (job && row.id === 'service' && hits[0] === 'service') hits.shift();
+    if ((maker || job) && row.id === 'learning' && hits[0] === 'workshop') hits.shift();
+    if (maker && row.id === 'process-led') hits.push('workshop');
+    if (scheduled(row) && !hits.includes(bill)) hits.push(bill);
+    if (bill && row.id === 'audio' && hits.every(h => h === 'music' || h === 'musik')) hits.length = 0;
     if (row.id === 'preferences' && inherits && facts.includes(' alerts ')) hits.push('alerts');
     // Allocation needs a competing claim on stock.
     if (row.actions && hits.length) {
@@ -588,7 +607,8 @@ export function prepare(kind, brief, { media, against, invent = false, type = fa
   const exhibit = exhibition(kind, media, facts);
   const event = session(kind, media, facts);
   const measure = !media && !invent && !event && dimension(kind, facts);
-  const focus = event ? (kind === 'site' ? 'live-date' : 'calendar') : exhibit && 'scale';
+  const focus = event ? (kind === 'site' ? 'live-date' : 'calendar') : exhibit ? 'scale' :
+    bench === 'class' && (kind === 'site' ? 'learning' : 'membership');
   // A photo in a queue or review does not turn it into an editor.
   const crop = kind === 'dashboard' && ['work', 'photo'].includes(media) && !matches.some(row => row.hits.length) &&
     / (photos?|photographs?|images?|pictures?|artworks?|fotos?|bilder|bild|bildredaktion) /.test(facts) &&
@@ -602,7 +622,7 @@ export function prepare(kind, brief, { media, against, invent = false, type = fa
     id: kind === 'product' ? 'objection' : 'friction', hits: [measure],
     idea: 'Start with the measurements that affect cost. Show a live price only with known rates. Otherwise show a quote request.',
     test: 'Change one unit across a price boundary if known. Check picture, terms, total and enquiry.'
-  }] : focus ? [{ ...directions[exhibit ? 'site' : kind].find(r => r.id === focus), hits: [event || exhibit] }] :
+  }] : focus ? [{ ...directions[exhibit ? 'site' : kind].find(r => r.id === focus), hits: [event || exhibit || bench] }] :
     matches.filter(row => relevant(row, matches, facts));
   // Sort cues to survive renaming and reordering.
   const signals = exhibit ? ['works'] : [...new Set(options.flatMap(row => row.hits))].sort();
@@ -612,7 +632,7 @@ export function prepare(kind, brief, { media, against, invent = false, type = fa
     row.hits.some(h => h !== 'settings' && h !== 'einstellungen'));
   const sorted = ranked(options, seed, row => row.id);
   // A phrase like "private room" beats a single generic hit like "room".
-  const score = r => r.hits.length === 1 && r.hits[0].includes(' ') ? 1.5 : Math.min(3, r.hits.length);
+  const score = r => scheduled(r) || r.id === timing ? 4 : r.hits.length === 1 && r.hits[0].includes(' ') ? 1.5 : Math.min(3, r.hits.length);
   const order = kind === 'portfolio' ? portfolioOrder(sorted, media) :
     sorted.sort((a, b) => score(b) - score(a));
   const allocation = options.find(row => row.id === 'allocation');
@@ -672,7 +692,7 @@ export function prepare(kind, brief, { media, against, invent = false, type = fa
       test: example?.test || choice.test
     };
   }
-  return { draw, trial(value) {
+  return { draw, timed, trial(value) {
     const { lead, type } = sample(value);
     return { lead, type };
   } };
